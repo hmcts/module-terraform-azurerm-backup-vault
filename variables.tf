@@ -249,6 +249,18 @@ variable "role_assignments" {
 }
 
 # ---------------------------------------------------------------------------------------------------------------------
+# OPTIONAL VARIABLES - Alert Notifications
+# Route the vault's built-in Azure Backup alerts to action groups
+# ---------------------------------------------------------------------------------------------------------------------
+
+variable "alert_action_group_ids" {
+  type        = list(string)
+  description = "Action group IDs that receive the vault's built-in Azure Backup alerts. Leave empty to create no alert processing rule."
+  default     = []
+  nullable    = false
+}
+
+# ---------------------------------------------------------------------------------------------------------------------
 # OPTIONAL VARIABLES - Tags
 # ---------------------------------------------------------------------------------------------------------------------
 

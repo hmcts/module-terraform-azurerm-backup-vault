@@ -134,6 +134,11 @@ output "role_assignment_ids" {
   value       = { for k, v in azurerm_role_assignment.vault_identity : k => v.id }
 }
 
+output "alert_processing_rule_id" {
+  description = "The ID of the alert processing rule that routes Azure Backup alerts (null when alert_action_group_ids is empty)."
+  value       = try(azurerm_monitor_alert_processing_rule_action_group.backup_alerts[0].id, null)
+}
+
 output "vault_configuration" {
   description = "Summary of the backup vault configuration for documentation and validation purposes."
   value = {
