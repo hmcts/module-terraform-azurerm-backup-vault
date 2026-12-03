@@ -31,7 +31,7 @@ ADLS and Blob Storage policies are **disabled by default**. Enable them with `en
 
 | Name | Version |
 |------|---------|
-| terraform | >= 1.0 |
+| terraform | >= 1.8 |
 | azurerm | >= 4.68.0 |
 
 ## Usage
@@ -163,6 +163,30 @@ Blob policies are disabled by default and use schedules independent of PostgreSQ
 
 Enable one or both policies with `enable_blob_crit4_5_policy` and `enable_blob_test_policy`. Use the resulting `blob_crit4_5_policy_id` or `blob_test_policy_id` when creating Blob Storage backup instances.
 
+### Backup Alert Notifications
+
+The vault raises built-in Azure Backup alerts by default, such as job failures and deleted backup data. On their own, these alerts only appear in Azure Monitor and notify nobody.
+
+Which job failures raise an alert depends on the workload. Microsoft lists backup failure alerts for PostgreSQL but not for Azure Blobs or ADLS, and restore failure alerts for Blobs but not ADLS. See the [supported alerts](https://learn.microsoft.com/en-us/azure/backup/monitoring-and-alerts-overview) and test a failure before relying on it.
+
+Set `alert_action_group_ids` to send them to one or more action groups. The module then creates an alert processing rule, scoped to the vault and limited to alerts from the Azure Backup service, that adds those action groups.
+
+```hcl
+module "backup_vault" {
+  source = "git::https://github.com/hmcts/module-terraform-azurerm-backup-vault.git?ref=main"
+  # ...
+
+  alert_action_group_ids = [azurerm_monitor_action_group.backup_alerts.id]
+}
+```
+
+Notes:
+
+- The rule only routes alerts raised after it exists, not ones already open.
+- Repeated failures are not grouped: a backup that keeps failing raises one alert per scheduled run.
+- A backup instance that stops running jobs (for example in a protection error state) raises no alert.
+- The list must have a known length at plan time. `[azurerm_monitor_action_group.example.id]` works; `compact([...])` of unknown IDs does not.
+
 ## DR Scenarios
 
 This module supports the following DR scenarios as defined in the initiative:
@@ -229,6 +253,7 @@ Extended retention can be disabled via `crit4_5_enable_extended_retention = fals
 | test_backup_schedule | ISO 8601 schedule for PostgreSQL and ADLS test backups | `string` | Weekly, Sunday 03:00 UTC | no |
 | test_timezone | Time zone for PostgreSQL and ADLS test schedules and Blob test policy | `string` | `"UTC"` | no |
 | test_retention_duration | Test policy retention duration | `string` | `"P7D"` | no |
+| alert_action_group_ids | Action group IDs that receive the vault's built-in Azure Backup alerts; empty creates no alert processing rule | `list(string)` | `[]` | no |
 | role_assignments | Map of role assignments for the vault identity (`scope`, `role_definition_name`) | `map(object)` | `{}` | no |
 | tags | Tags to apply to the vault | `map(string)` | `{}` | no |
 | namespace | HMCTS namespace tag | `string` | `""` | no |
@@ -263,6 +288,7 @@ See [variables.tf](variables.tf) for the complete list of inputs.
 | blob_test_policy_id | The Blob Storage test policy ID (null when disabled) |
 | blob_test_policy_name | The Blob Storage test policy name |
 | blob_policy_ids | Map of enabled Blob Storage policy names to IDs |
+| alert_processing_rule_id | The alert processing rule ID (null when `alert_action_group_ids` is empty) |
 | role_assignment_ids | Map of role assignment keys to their Azure resource IDs |
 | vault_configuration | Summary of the vault's name, location, redundancy, immutability, cross-region restore, and soft-delete settings |
 

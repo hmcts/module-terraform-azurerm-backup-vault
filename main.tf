@@ -296,3 +296,27 @@ resource "azurerm_data_protection_backup_policy_blob_storage" "test" {
   operational_default_retention_duration = "P7D"
   vault_default_retention_duration       = var.test_retention_duration
 }
+
+# ---------------------------------------------------------------------------------------------------------------------
+# ALERT NOTIFICATIONS
+# The vault raises built-in Azure Backup alerts but sends no notifications. This rule adds action groups to them.
+# ---------------------------------------------------------------------------------------------------------------------
+
+resource "azurerm_monitor_alert_processing_rule_action_group" "backup_alerts" {
+  count = length(var.alert_action_group_ids) > 0 ? 1 : 0
+
+  name                 = "apr-${var.name}-backup-alerts"
+  resource_group_name  = var.resource_group_name
+  scopes               = [azurerm_data_protection_backup_vault.main.id]
+  add_action_group_ids = distinct([for id in var.alert_action_group_ids : provider::azurerm::normalise_resource_id(id)])
+  description          = "Sends the built-in Azure Backup alerts for ${var.name} to the listed action groups."
+
+  condition {
+    monitor_service {
+      operator = "Equals"
+      values   = ["Azure Backup"]
+    }
+  }
+
+  tags = merge(var.tags, local.common_tags)
+}
